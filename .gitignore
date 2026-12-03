@@ -1,0 +1,5 @@
+/.env
+/.venv
+/outputs
+/proposta.md
+/__pycache__
