@@ -32,7 +32,7 @@ Product_ID,Product_Name,Catagory,Supplier_ID,Supplier_Name,Stock_Quantity,Reorde
 76-340-4432,Cucumber,Fruits & Vegetables,79-915-4185,Brainverse,19,36,72,$1.75 ,5/3/2024,3/28/2024,3/6/2024,157 David Center,31,81,Backordered
 38-732-7667,Pineapple,Fruits & Vegetables,88-663-3393,Photojam,18,52,22,$3.50 ,8/23/2024,10/13/2024,9/28/2024,3645 Ridge Oak Drive,42,32,Backordered
 04-240-2226,Olive Oil,Oils & Fats,65-842-6819,Kamba,47,48,73,$6.00 ,8/13/2024,6/28/2024,3/5/2024,504 Green Park,42,51,Discontinued
-79-136-9840,Herbal Tea,Beverages,07-809-0926,Pixonyx,77,45,75,$30.00 ,11/5/2024,8/19/2024,6/23/2024,26175 Oxford Way,25,37,Discontinued
+79-136-9840,Beer,Beverages,07-809-0926,Heineken,77,45,75,$30.00 ,11/5/2024,8/19/2024,6/23/2024,26175 Oxford Way,25,37,Active
 73-401-5721,Haddock,Seafood,38-622-5251,Midel,46,28,73,$9.00 ,5/28/2024,10/28/2024,12/26/2024,582 Sauthoff Crossing,65,57,Discontinued
 91-848-0606,Onion,Fruits & Vegetables,68-836-0350,Skyble,39,22,73,$2.00 ,6/11/2024,7/23/2024,10/28/2024,13 Corscot Hill,60,2,Active
 54-109-8062,Sushi Rice,Grains & Pulses,04-726-3363,Linklinks,75,69,100,$4.50 ,7/11/2024,1/19/2025,2/16/2025,67 Little Fleur Road,43,18,Backordered
@@ -65,7 +65,7 @@ Product_ID,Product_Name,Catagory,Supplier_ID,Supplier_Name,Stock_Quantity,Reorde
 65-718-0492,Olive Oil,Oils & Fats,91-492-8216,Midel,100,92,26,$6.00 ,5/5/2024,1/23/2025,2/16/2025,8626 Chinook Parkway,84,9,Active
 55-697-5242,Ricotta Cheese,Dairy,74-726-0855,Shufflebeat,51,53,88,$6.00 ,1/31/2025,6/30/2024,9/24/2024,19112 Little Fleur Road,54,59,Discontinued
 14-844-4138,Black Coffee,Beverages,90-534-2165,Flipbug,61,43,29,$15.00 ,2/3/2025,10/25/2024,3/3/2024,40643 Sullivan Lane,67,6,Discontinued
-20-225-3930,White Tea,Beverages,73-069-2753,Skipstorm,99,87,10,$25.00 ,12/8/2024,2/29/2024,3/17/2024,5756 Stephen Avenue,93,70,Active
+20-225-3930,Beer,Beverages,73-069-2753,Eisenbahn,99,87,10,$25.00 ,12/8/2024,2/29/2024,3/17/2024,5756 Stephen Avenue,93,70,Active
 66-993-4234,Cucumber,Fruits & Vegetables,15-852-0491,Gigazoom,13,60,100,$1.80 ,7/18/2024,1/16/2025,6/24/2024,22 Dexter Trail,44,32,Backordered
 87-762-1317,Mozzarella Cheese,Dairy,58-474-3510,Dazzlesphere,45,63,75,$7.00 ,1/28/2025,11/20/2024,2/9/2025,9305 Warrior Way,83,5,Discontinued
 81-844-2979,Broccoli,Fruits & Vegetables,02-575-7332,Realblab,73,87,46,$4.00 ,9/24/2024,1/15/2025,5/11/2024,16 Elgar Point,47,67,Discontinued
@@ -160,7 +160,7 @@ Product_ID,Product_Name,Catagory,Supplier_ID,Supplier_Name,Stock_Quantity,Reorde
 53-680-5293,Cheddar Cheese,Dairy,47-732-4446,Demizz,88,74,97,$9.00 ,5/28/2024,5/31/2024,8/24/2024,97687 Mendota Terrace,79,5,Active
 49-861-7823,Coconut,Fruits & Vegetables,22-152-0111,Skippad,99,8,27,$5.00 ,7/16/2024,7/13/2024,8/10/2024,26 Graceland Circle,41,50,Discontinued
 24-364-3341,Egg (Turkey),Dairy,13-290-8513,Topiclounge,44,84,63,$2.50 ,7/29/2024,4/11/2024,9/25/2024,120 Gale Circle,51,67,Discontinued
-80-374-5711,Herbal Tea,Beverages,77-566-9826,Browsecat,48,77,81,$31.00 ,1/28/2025,10/5/2024,12/7/2024,13 Bluejay Way,70,74,Backordered
+80-374-5711,Beer,Beverages,77-566-9826,Blue Moon,48,77,81,$31.00 ,1/28/2025,10/5/2024,12/7/2024,13 Bluejay Way,70,74,Backordered
 76-325-9093,Sesame Oil,Oils & Fats,67-922-3399,Feedbug,27,92,56,$6.50 ,4/18/2024,10/19/2024,12/18/2024,01471 Burrows Lane,29,32,Discontinued
 30-429-2162,Black Rice,Grains & Pulses,05-100-7102,Npath,34,96,76,$6.15 ,10/3/2024,12/6/2024,1/15/2025,6382 Anniversary Pass,90,34,Discontinued
 53-446-8243,Orange,Fruits & Vegetables,51-666-7174,Skipfire,41,94,4,$3.00 ,2/4/2025,7/26/2024,4/23/2024,757 Grasskamp Drive,88,92,Discontinued

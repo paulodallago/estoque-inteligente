@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-import os
+import csv
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -12,12 +13,11 @@ from src.football_api import fetch_football_priority_boost
 from src.genetic_optimizer import GAConfig, run_genetic_optimization
 from src.nlp_classifier import classify_operational_reports
 
-
-DEFAULT_REPORT_PATH = Path("outputs/plano_reposicao_final.md")
-LOCAL_HF_LLM_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+LLM_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+REPORT_PATH = "outputs/plano_reposicao_final.md"
+CESTA_PATH = "outputs/cesta_otimizada.csv"
 
 _LOCAL_LLM_CACHE: dict[str, tuple[Any, Any, str]] = {}
-
 
 def _load_local_causal_lm(model_id: str) -> tuple[Any, Any, str]:
     """carrega modelo do hugging face"""
@@ -27,21 +27,21 @@ def _load_local_causal_lm(model_id: str) -> tuple[Any, Any, str]:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = "cpu"
     dtype = torch.float16 if device == "cuda" else torch.float32
 
     try:
         tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
         model = AutoModelForCausalLM.from_pretrained(
             model_id,
-            torch_dtype=dtype,
+            dtype=dtype,
             local_files_only=True,
         )
     except OSError:
         tokenizer = AutoTokenizer.from_pretrained(model_id)
         model = AutoModelForCausalLM.from_pretrained(
             model_id,
-            torch_dtype=dtype,
+            dtype=dtype,
         )
 
     model.to(device)
@@ -122,7 +122,7 @@ def _build_huggingface_llm():
             return self._apply_stop_words(text)
 
     return LocalHuggingFaceLLM(
-        model=os.getenv("LOCAL_HF_LLM_MODEL", LOCAL_HF_LLM_MODEL),
+        model=LLM_MODEL,
         temperature=0.2,
         context_window_size=32768,
     )
@@ -132,17 +132,16 @@ def build_crew(
     orcamento_max: float = 15000.0,
     capacidade_max_unidades: int = 1500,
     window_days: int = 5,
-    reference_date: str | None = None,
-    report_output_path: str | Path = DEFAULT_REPORT_PATH,
+    reference_date: str | None = None
 ):
-    """controi a crew"""
+    """construir a crew de agentes"""
     
     from crewai import Agent, Crew, Process, Task
     from crewai.tools import tool
 
     @tool("Executar Análise Exploratória (EDA)")
     def eda_tool(ref_date: str = "") -> str:
-        """executa a analise exploratória"""
+        """executar a analise exploratória"""
         ref = ref_date.strip() or None
         summary = run_eda(reference_date=ref)
         return json.dumps(summary, ensure_ascii=False, indent=2)
@@ -155,7 +154,7 @@ def build_crew(
 
     @tool("Classificar Relatos Operacionais com Hugging Face")
     def nlp_classifier_tool(device: str = "") -> str:
-        """Classifica os relatos de data/ocorrencias_loja.csv com modelo zero-shot em português e gera fatores NLP."""
+        """Classifica os relatos de data/ocorrencias_loja.csv em português e gera fatores NLP."""
         summary = classify_operational_reports(device=device or None)
         return json.dumps(summary, ensure_ascii=False, indent=2)
 
@@ -172,8 +171,36 @@ def build_crew(
         summary = run_genetic_optimization(config=cfg)
         return json.dumps(summary, ensure_ascii=False, indent=2)
 
+    @tool("Gerar CSV da Cesta Ótima")
+    def final_basket_csv_tool(caminho_saida: str = CESTA_PATH) -> str:
+        """Gera o CSV final da cesta ótima a partir da cesta já calculada pelo Algoritmo Genético."""
+        destination = Path(caminho_saida.strip() or CESTA_PATH)
+        source = Path(CESTA_PATH)
+
+        if not source.exists():
+            summary = run_genetic_optimization(
+                config=GAConfig(
+                    orcamento_max=float(orcamento_max),
+                    capacidade_max_unidades=int(capacidade_max_unidades),
+                )
+            )
+            source = Path(str(summary["arquivo_cesta_otimizada"]))
+
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if source.resolve() != destination.resolve():
+            shutil.copyfile(source, destination)
+
+        with destination.open("r", encoding="utf-8", newline="") as csv_file:
+            row_count = sum(1 for _ in csv.DictReader(csv_file))
+
+        result = {
+            "arquivo_cesta_otimizada": str(destination),
+            "linhas_produtos": row_count,
+        }
+        return json.dumps(result, ensure_ascii=False, indent=2)
+
     llm = _build_huggingface_llm()
-    report_path = Path(report_output_path)
+    report_path = Path(REPORT_PATH)
     report_path.parent.mkdir(parents=True, exist_ok=True)
 
     analista_estoque_futebol = Agent(
@@ -228,12 +255,14 @@ def build_crew(
         role="Gerente de Suprimentos",
         goal=(
             "Consolidar os resultados de EDA, relatos operacionais (IA), impacto dos jogos "
-            "e cesta ótima do Algoritmo Genético em um plano executivo claro e acionável."
+            "e cesta ótima do Algoritmo Genético em um plano executivo claro e acionável, "
+            "gerando também o CSV final da cesta ótima."
         ),
         backstory=(
             "Gestor sênior de supply chain responsável pela decisão final de compras, "
             "controle orçamentário e prevenção de rupturas."
         ),
+        tools=[final_basket_csv_tool],
         llm=llm,
         verbose=True,
         allow_delegation=False,
@@ -282,16 +311,20 @@ def build_crew(
     task_relatorio = Task(
         description=(
             "Consolide exclusivamente os dados reais retornados pelas tarefas anteriores em um relatório "
-            "executivo em Markdown em português contendo:\n"
-            "1. Resumo Executivo e Restrições (orçamento e capacidade do depósito)\n"
+            "executivo com texto pouco técnico em português contendo:\n"
+            "1. Resumo das atividades\n"
             "2. Diagnóstico de Estoque (EDA e gráficos gerados)\n"
             "3. Análise de Relatos Operacionais (Hugging Face)\n"
             "4. Impacto do Calendário Esportivo (API-Futebol: Grêmio e Internacional)\n"
-            "5. Cesta Ótima de Compras (AG vs. Baseline Guloso) com tabela dos principais itens\n"
-            "6. Riscos, Limitações e Próximos Passos\n"
-            "Não invente números ou fatos que não tenham aparecido nas ferramentas."
+            "5. Descreva o que foi priorizado na cesta ótima de compras em relação ao método guloso (AG vs. Baseline Guloso)\n"
+            f"6. Execute a ferramenta 'Gerar CSV da Cesta Ótima' com caminho_saida='{CESTA_PATH}'.\n"
+            "Informe no relatório o caminho do CSV e o número de produtos da cesta.\n"
+            "Não invente números ou fatos que não tenham aparecido nas ferramentas.\n"
         ),
-        expected_output="Relatório executivo completo em Markdown pronto para decisão de compras.",
+        expected_output=(
+            "Relatório executivo completo em Markdown pronto para decisão de compras, "
+            f"com referência ao CSV final da cesta ótima em '{CESTA_PATH}'."
+        ),
         agent=gerente_suprimentos,
         context=[task_eda_futebol, task_nlp, task_ag],
         output_file=str(report_path),
@@ -310,21 +343,20 @@ def run_crew_pipeline(
     orcamento_max: float = 15000.0,
     capacidade_max_unidades: int = 1500,
     window_days: int = 5,
-    reference_date: str | None = None,
-    report_output_path: str | Path = DEFAULT_REPORT_PATH,
+    reference_date: str | None = None
 ) -> dict[str, Any]:
-    """executa a crew e gera relatorio em .md"""
+    """Executa a crew e gera relatório em Markdown e cesta ótima em CSV."""
     crew, report_path = build_crew(
         orcamento_max=orcamento_max,
         capacidade_max_unidades=capacidade_max_unidades,
         window_days=window_days,
-        reference_date=reference_date,
-        report_output_path=report_output_path,
+        reference_date=reference_date
     )
     crew_result = crew.kickoff()
     return {
         "modo": "crewai",
         "arquivo_relatorio": str(report_path),
+        "arquivo_cesta_otimizada": str(Path(CESTA_PATH)),
         "resultado_final": str(crew_result),
     }
 

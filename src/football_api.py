@@ -1,9 +1,8 @@
-"""Integração com a API-Futebol para priorização de cerveja/Beverages em dias de jogos."""
+"""Integração com a API-Futebol para priorização de cerveja antes de de jogos."""
 
 from __future__ import annotations
 
 import json
-import os
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -12,51 +11,11 @@ import pandas as pd
 import requests
 
 
-API_FUTEBOL_URL = os.getenv("API_FUTEBOL_URL", "https://api.api-futebol.com.br/v1").rstrip("/")
+API_FUTEBOL_URL = "https://api.api-futebol.com.br/v1"
+TOKEN_FUT = "live_654c98920f20d929b66cea1b73ae92"
 DEFAULT_BOOST_PATH = Path("outputs/football_boost.json")
-TARGET_TEAMS = ("Grêmio", "Internacional")
-DEFAULT_CAMPEONATO_ID = 10  # Brasileirão Série A na API-Futebol
-
-
-def _normalize_text(text: str) -> str:
-    """Normaliza acentos comuns para comparação de nomes de clubes."""
-    replacements = str.maketrans("áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ", "aaaaeeioooucAAAAEEIOOOUC")
-    return text.translate(replacements).lower().strip()
-
-
-def _discover_team_ids(headers: dict[str, str], timeout: int = 15) -> dict[str, int]:
-    """Consulta a tabela do campeonato para localizar os IDs de Grêmio e Internacional."""
-    team_ids: dict[str, int] = {}
-
-    env_gremio = os.getenv("GREMIO_TIME_ID")
-    env_inter = os.getenv("INTER_TIME_ID")
-    if env_gremio and env_gremio.isdigit():
-        team_ids["Grêmio"] = int(env_gremio)
-    if env_inter and env_inter.isdigit():
-        team_ids["Internacional"] = int(env_inter)
-    if len(team_ids) == len(TARGET_TEAMS):
-        return team_ids
-
-    resp = requests.get(
-        f"{API_FUTEBOL_URL}/campeonatos/{DEFAULT_CAMPEONATO_ID}/tabela",
-        headers=headers,
-        timeout=timeout,
-    )
-    resp.raise_for_status()
-    tabela = resp.json()
-
-    if isinstance(tabela, list):
-        for entry in tabela:
-            time_info = entry.get("time", {})
-            nome = str(time_info.get("nome_popular", ""))
-            norm = _normalize_text(nome)
-            if "gremio" in norm and "Grêmio" not in team_ids:
-                team_ids["Grêmio"] = int(time_info["time_id"])
-            elif "internacional" in norm and "Internacional" not in team_ids:
-                team_ids["Internacional"] = int(time_info["time_id"])
-
-    return team_ids
-
+TARGET_TEAMS = (("Criciúma", 1), ("Juventude", 43))
+# só dá pra consultar série B de graça :(
 
 def _parse_match_date(match: dict[str, Any]) -> date | None:
     """Extrai a data da partida a partir dos campos retornados pela API-Futebol."""
@@ -141,12 +100,7 @@ def fetch_football_priority_boost(
     reference_date: str | None = None,
     match_boost_factor: float = 1.45,
 ) -> dict[str, Any]:
-    """Consulta a API-Futebol para Grêmio e Internacional e calcula fator de priorização.
-
-    Se não houver produtos com 'beer'/'cerveja' no CSV de candidatos, aplica o boost
-    à categoria 'Beverages'. Caso API_FUTEBOL_TOKEN não esteja configurado ou ocorra erro
-    de rede, registra o motivo explicitamente e mantém fator neutro (1.0).
-    """
+    """Consulta próximas partidas de Criciúma e Juventude e calcula fator de priorização."""
     candidates_df = None
     if candidates_path and Path(candidates_path).exists():
         candidates_df = pd.read_csv(candidates_path)
@@ -157,13 +111,12 @@ def fetch_football_priority_boost(
         if reference_date
         else datetime.now(timezone.utc).date()
     )
-    token = os.getenv("API_FUTEBOL_TOKEN", "").strip()
 
     result: dict[str, Any] = {
         "fonte": API_FUTEBOL_URL,
         "data_consulta": ref_date.isoformat(),
         "janela_dias": window_days,
-        "times_monitorados": list(TARGET_TEAMS),
+        "times_monitorados": [team_name for team_name, _ in TARGET_TEAMS],
         "target_scope": target_scope,
         "regra_aplicada": (
             "Produtos contendo 'beer'/'cerveja'"
@@ -178,41 +131,34 @@ def fetch_football_priority_boost(
         "mensagem": "",
     }
 
-    if not token:
-        result["mensagem"] = (
-            "API_FUTEBOL_TOKEN não definido no ambiente/.env. "
-            "Boost esportivo mantido neutro (1.0) sem simulação artificial."
-        )
-    else:
-        headers = {"Authorization": f"Bearer {token}"}
-        try:
-            team_ids = _discover_team_ids(headers=headers)
-            all_matches: list[dict[str, Any]] = []
-            for team_name, time_id in team_ids.items():
-                all_matches.extend(
-                    _extract_upcoming_matches(
-                        team_name=team_name,
-                        time_id=time_id,
-                        headers=headers,
-                        ref_date=ref_date,
-                        window_days=window_days,
-                    )
+    headers = {"Authorization": f"Bearer {TOKEN_FUT}"}
+    try:
+        all_matches: list[dict[str, Any]] = []
+        for team_name, time_id in TARGET_TEAMS:
+            all_matches.extend(
+                _extract_upcoming_matches(
+                    team_name=team_name,
+                    time_id=time_id,
+                    headers=headers,
+                    ref_date=ref_date,
+                    window_days=window_days,
                 )
-
-            near_matches = [m for m in all_matches if m["dentro_janela"]]
-            result["todas_partidas_encontradas"] = all_matches
-            result["jogos_proximos"] = near_matches
-            result["ha_jogo_proximo"] = len(near_matches) > 0
-            result["fator_boost"] = match_boost_factor if near_matches else 1.0
-            result["status_api"] = "ok"
-            result["mensagem"] = (
-                f"{len(near_matches)} jogo(s) de Grêmio/Internacional nos próximos {window_days} dias."
-                if near_matches
-                else f"Nenhum jogo de Grêmio/Internacional agendado nos próximos {window_days} dias."
             )
-        except requests.RequestException as exc:
-            result["status_api"] = "api_error"
-            result["mensagem"] = f"Falha ao consultar API-Futebol: {exc}"
+
+        near_matches = [m for m in all_matches if m["dentro_janela"]]
+        result["todas_partidas_encontradas"] = all_matches
+        result["jogos_proximos"] = near_matches
+        result["ha_jogo_proximo"] = len(near_matches) > 0
+        result["fator_boost"] = match_boost_factor if near_matches else 1.0
+        result["status_api"] = "ok"
+        result["mensagem"] = (
+            f"{len(near_matches)} jogo(s) de Criciúma/Juventude nos próximos {window_days} dias."
+            if near_matches
+            else f"Nenhum jogo de Criciúma/Juventude agendado nos próximos {window_days} dias."
+        )
+    except requests.RequestException as exc:
+        result["status_api"] = "api_error"
+        result["mensagem"] = f"Falha ao consultar API-Futebol: {exc}"
 
     out_path = Path(output_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)

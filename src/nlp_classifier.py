@@ -9,8 +9,7 @@ import pandas as pd
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
 
-
-DEFAULT_MODEL_NAME = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
+LLM_MODEL = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
 DEFAULT_OCORRENCIAS_PATH = Path("data/ocorrencias_loja.csv")
 DEFAULT_CLASSIFICACOES_PATH = Path("outputs/ocorrencias_classificadas.csv")
 DEFAULT_NLP_SCORES_PATH = Path("outputs/nlp_scores.csv")
@@ -44,7 +43,7 @@ def _resolve_device(device: str | int | None = None) -> int:
 
 def classify_operational_reports(
     ocorrencias_path: str | Path = DEFAULT_OCORRENCIAS_PATH,
-    model_name: str = DEFAULT_MODEL_NAME,
+    model_name: str = LLM_MODEL,
     device: str | int | None = None,
     classified_output_path: str | Path = DEFAULT_CLASSIFICACOES_PATH,
     scores_output_path: str | Path = DEFAULT_NLP_SCORES_PATH,

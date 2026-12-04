@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +16,6 @@ import seaborn as sns
 DEFAULT_DATASET_PATH = Path("data/Grocery_Inventory_and_Sales_Dataset.csv")
 DEFAULT_CHARTS_DIR = Path("outputs/charts")
 DEFAULT_CANDIDATES_PATH = Path("outputs/produtos_candidatos.csv")
-DEFAULT_REFERENCE_DATE = "2025-02-24"
 
 # converte string ($4.50) em float
 def _parse_currency(series: pd.Series) -> pd.Series:
@@ -70,7 +68,7 @@ def load_and_clean_dataset(dataset_path: str | Path = DEFAULT_DATASET_PATH, refe
     for date_col in ["Date_Received", "Last_Order_Date", "Expiration_Date"]:
         df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
 
-    ref_str = reference_date or os.getenv("REFERENCE_DATE", DEFAULT_REFERENCE_DATE)
+    ref_str = reference_date
     ref_ts = pd.Timestamp(ref_str)
 
     df["Days_To_Expiration"] = (df["Expiration_Date"] - ref_ts).dt.days
@@ -109,7 +107,7 @@ def generate_charts(df: pd.DataFrame, charts_dir: str | Path = DEFAULT_CHARTS_DI
         palette="viridis",
     )
     axes[0].set_title("Giro Médio de Estoque por Categoria")
-    axes[0].set_xlabel("Inventory Turnover Rate (Médio)")
+    axes[0].set_xlabel("Taxa de giro (Médio)")
     axes[0].set_ylabel("Categoria")
 
     sns.barplot(
@@ -122,7 +120,7 @@ def generate_charts(df: pd.DataFrame, charts_dir: str | Path = DEFAULT_CHARTS_DI
         palette="magma",
     )
     axes[1].set_title("Volume Total de Vendas por Categoria")
-    axes[1].set_xlabel("Sales Volume (Total)")
+    axes[1].set_xlabel("Volume de vendas (Total)")
     axes[1].set_ylabel("")
 
     plt.tight_layout()
@@ -179,8 +177,8 @@ def generate_charts(df: pd.DataFrame, charts_dir: str | Path = DEFAULT_CHARTS_DI
         ax=ax,
     )
     ax.set_title("Dispersão: Estoque Atual vs. Taxa de Giro (Ruptura vs. Excesso)")
-    ax.set_xlabel("Stock Quantity")
-    ax.set_ylabel("Inventory Turnover Rate")
+    ax.set_xlabel("Qtd. em estoque")
+    ax.set_ylabel("taxa de giro")
     plt.tight_layout()
     chart3_path = out_dir / "dispersao_estoque_vs_giro.png"
     fig.savefig(chart3_path, dpi=150)

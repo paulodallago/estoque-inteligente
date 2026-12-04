@@ -2,30 +2,28 @@
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
+import sys
 
-from dotenv import load_dotenv
+from src.crew_pipeline import run_crew_pipeline
 
-from src.crew_pipeline import DEFAULT_REPORT_PATH, run_crew_pipeline
-
+DATA_REFERENCIA = "2025-02-24"
+JANELA_JOGOS = 5
+ESTOQUE_MAX = 1500
+ORCAMENTO_MAX = 15000.0
 
 def main() -> None:
     """Carrega a configuração do ambiente e executa o pipeline CrewAI."""
-    load_dotenv()
 
     result = run_crew_pipeline(
-        orcamento_max=float(os.getenv("ORCAMENTO_MAX", "15000.0")),
-        capacidade_max_unidades=int(os.getenv("CAPACIDADE_MAX_UNIDADES", "1500")),
-        window_days=int(os.getenv("JANELA_JOGOS", "5")),
-        reference_date=os.getenv("REFERENCE_DATE") or None,
-        report_output_path=Path(
-            os.getenv("REPORT_OUTPUT_PATH", str(DEFAULT_REPORT_PATH))
-        ),
+        orcamento_max = ORCAMENTO_MAX,
+        capacidade_max_unidades = ESTOQUE_MAX,
+        window_days = JANELA_JOGOS,
+        reference_date = DATA_REFERENCIA
     )
 
     print("\n=== Execução CrewAI concluída ===")
     print(f"Relatório final salvo em: {result['arquivo_relatorio']}")
+    print(f"Cesta ótima final salva em: {result['arquivo_cesta_otimizada']}")
 
 
 if __name__ == "__main__":
